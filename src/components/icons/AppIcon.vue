@@ -1,5 +1,6 @@
 <template>
-  <HalloweenIcon v-if="seasonal" :name="name" :size="size" :stroke-width="strokeWidth" class="app-icon app-icon--halloween" />
+  <WinterIcon v-if="seasonal && theme.theme === 'winter'" :name="name" :size="size" :stroke-width="1.65" :filled="filled" class="app-icon app-icon--winter" />
+  <HalloweenIcon v-else-if="seasonal" :name="name" :size="size" :stroke-width="strokeWidth" class="app-icon app-icon--halloween" />
   <component
     :is="resolved"
     v-else-if="resolved"
@@ -33,6 +34,7 @@ import { computed } from 'vue'
 import { getActivePinia } from 'pinia'
 import { useThemeStore } from '@/store/theme'
 import HalloweenIcon from './HalloweenIcon.vue'
+import WinterIcon from './WinterIcon.vue'
 import {
   ArrowDown,
   ArrowUp,
@@ -202,7 +204,7 @@ const props = defineProps({
 
 const theme = getActivePinia() ? useThemeStore() : null
 const seasonalNames = new Set(['home', 'user', 'fingerprint', 'random', 'search', 'settings', 'bell', 'bellOff', 'heart', 'movie', 'series'])
-const seasonal = computed(() => theme?.theme === 'halloween' && seasonalNames.has(props.name))
+const seasonal = computed(() => (theme?.theme === 'halloween' || theme?.theme === 'winter') && seasonalNames.has(props.name))
 
 const resolved = computed(() => {
   const icon = ICONS[props.name]

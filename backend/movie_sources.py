@@ -10,6 +10,13 @@ from urllib.parse import urlparse, urljoin
 import aiohttp
 
 API_BASE = "https://fbphdplay.top"
+TURBO_API_BASE = "https://fbcdnplayer.com"
+TURBO_LOOKUPS = (
+    f"{TURBO_API_BASE}/api/players",
+    "https://fbdomen.cfd/kinobox/api/players",
+)
+COLLAPS_HOST = "api.ortified.ws"
+COLLAPS_BASE = f"https://{COLLAPS_HOST}"
 MAX_BODY = 512 * 1024
 CACHE_TTL = 120
 CACHE_SIZE = 128
@@ -17,7 +24,7 @@ CACHE_SIZE = 128
 PLAYER_HOSTS = ("stravers.live", "gorodyshka.link", "obrut.show", "nextembed.ws", "shortener2.link")
 # reyhoho (and its kurolesya.link Veoveo) removed 03.11: the API answers 504 from
 # Cloudflare, and the pool waited for it on every lookup — up to 10.5 s per film.
-SOURCE_URLS = {"fbp": API_BASE}
+SOURCE_URLS = {"fbp": API_BASE, "collaps": COLLAPS_BASE, "turbo": TURBO_API_BASE}
 # A source needs its lookup (up to 6 s) plus an embed probe (up to 4 s).
 # A 4 s outer deadline discarded healthy first visits before they completed.
 SOURCE_TIMEOUT = 10.5
@@ -31,9 +38,17 @@ def allowed_embed(url):
         host = (parsed.hostname or "").lower()
         return (parsed.scheme == "https" and not parsed.username and not parsed.password
                 and parsed.port in (None, 443)
-                and any(host == base or host.endswith("." + base) for base in PLAYER_HOSTS))
+                and (host == COLLAPS_HOST
+                     or any(host == base or host.endswith("." + base) for base in PLAYER_HOSTS)))
     except (TypeError, ValueError):
         return False
+
+
+def is_turbo_embed(url):
+    if not allowed_embed(url):
+        return False
+    host = urlparse(url).hostname
+    return host == "obrut.show" or host.endswith(".obrut.show")
 
 
 def page_metadata(page):
@@ -82,7 +97,10 @@ class MovieSources:
         self.api_base = SOURCE_URLS[source]
         self.cache = OrderedDict()
         self.pending = {}
-        self.probe_slots = asyncio.Semaphore(4)
+        # Two simultaneous cold connections to the Turbo embed host can time
+        # out and demote a working player. Reuse one connection for probes.
+        # Lookups, other source groups and playback stay independent.
+        self.probe_slots = asyncio.Semaphore(1 if source == "turbo" else 4)
 
     async def get(self, kp_id, session, headers):
         if not re.fullmatch(r"[1-9]\d{0,11}", str(kp_id)):
@@ -107,42 +125,99 @@ class MovieSources:
 
     async def _load(self, kp_id, session, headers):
         try:
-            async with session.get(
-                f"{self.api_base}/api/players", params={"kinopoisk": kp_id}, headers=headers,
-                timeout=aiohttp.ClientTimeout(total=6, connect=2), allow_redirects=False,
-            ) as response:
-                if response.status != 200:
-                    raise SourceUnavailable(f"lookup HTTP {response.status}")
-                data = json.loads(await read_limited(response))
-            if not isinstance(data, dict) or not isinstance(data.get("data"), list):
-                raise SourceUnavailable("invalid lookup response")
-            if data.get("error"):
-                raise SourceUnavailable("lookup reported an error")
-            providers = data["data"]
-            if any(not isinstance(p, dict) for p in providers) or len(providers) > 20:
-                raise SourceUnavailable("invalid provider list")
-            # This relay plays films, series, anime and dramas, including seeking.
-            # Keep its exact verified host; older Veoveo endpoints stay excluded.
-            providers = [p for p in providers if str(p.get("type", "")).lower() != "veoveo"
-                         or urlparse(str(p.get("iframeUrl", ""))).hostname == "player.shortener2.link"]
-            results = await asyncio.gather(*(self._probe(p, session, headers) for p in providers))
+            if self.source == "turbo":
+                results = await self._lookup_turbo(kp_id, session, headers)
+            elif self.source == "collaps":
+                results = await self._direct_collaps(kp_id, session, headers)
+            else:
+                results = await self._lookup_embeds(kp_id, session, headers)
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
             raise SourceUnavailable(type(error).__name__) from error
 
-        live = [result for result in results if result]
-        if providers and not live:
-            raise SourceUnavailable("no reachable embeds")
         # Prefer the summary with year; the current series title can include episode text.
-        summaries = [metadata for _, metadata in live if metadata]
+        summaries = [metadata for _, metadata in results if metadata]
         summary = next((item for item in summaries if item.get("year")), summaries[0] if summaries else {})
         if any(item.get("type") == "TV_SERIES" for item in summaries):
             summary = {**summary, "type": "TV_SERIES"}
-        result = {"kp_id": kp_id, **summary, "providers": [p for p, _ in live], "source": self.source}
+        result = {"kp_id": kp_id, **summary, "providers": [p for p, _ in results], "source": self.source}
         self.cache[kp_id] = (time.monotonic() + CACHE_TTL, result)
         self.cache.move_to_end(kp_id)
         while len(self.cache) > CACHE_SIZE:
             self.cache.popitem(last=False)
         return result
+
+    async def _direct_collaps(self, kp_id, session, headers):
+        # The public embed takes a Kinopoisk ID directly. Its HTML is the
+        # availability check, so a separate lookup and probe are unnecessary.
+        url = f"{self.api_base}/embed/kp/{kp_id}"
+        async with self.probe_slots:
+            async with session.get(
+                url, headers={**headers, "Accept": "text/html"},
+                timeout=aiohttp.ClientTimeout(total=5, connect=2), allow_redirects=False,
+            ) as response:
+                if response.status == 404:
+                    return []
+                if response.status != 200:
+                    raise SourceUnavailable(f"embed HTTP {response.status}")
+                if "text/html" not in response.headers.get("Content-Type", "").lower():
+                    raise SourceUnavailable("embed is not HTML")
+                page = (await read_limited(response)).decode("utf-8", "replace")
+        if "player-venom" not in page or "/js/listen-player.js" not in page:
+            raise SourceUnavailable("unrecognized Collaps embed")
+        return [({"type": "Collaps", "iframeUrl": url, "translations": []}, page_metadata(page))]
+
+    async def _fetch_providers(self, url, kp_id, session, headers, timeout=6):
+        async with session.get(
+            url, params={"kinopoisk": kp_id}, headers=headers,
+            timeout=aiohttp.ClientTimeout(total=timeout, connect=2), allow_redirects=False,
+        ) as response:
+            if response.status != 200:
+                raise SourceUnavailable(f"lookup HTTP {response.status}")
+            data = json.loads(await read_limited(response))
+        if not isinstance(data, dict) or not isinstance(data.get("data"), list):
+            raise SourceUnavailable("invalid lookup response")
+        if data.get("error"):
+            raise SourceUnavailable("lookup reported an error")
+        providers = data["data"]
+        if any(not isinstance(p, dict) for p in providers) or len(providers) > 20:
+            raise SourceUnavailable("invalid provider list")
+        return providers
+
+    async def _lookup_turbo(self, kp_id, session, headers):
+        failed = False
+        for endpoint in TURBO_LOOKUPS:
+            host = urlparse(endpoint).hostname
+            try:
+                providers = await self._fetch_providers(endpoint, kp_id, session, headers, timeout=3)
+                candidate = next((p for p in providers
+                                  if str(p.get("type", "")).lower() == "turbo"
+                                  and p.get("success") is not False
+                                  and is_turbo_embed(p.get("iframeUrl"))), None)
+                if candidate is None:
+                    continue
+                result = await self._probe({**candidate, "type": "Turbo"}, session, headers)
+                if result:
+                    return [result]
+                failed = True
+                print(f"[sources] Turbo lookup {host}: embed did not pass the probe")
+            except (SourceUnavailable, aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
+                failed = True
+                reason = error if isinstance(error, SourceUnavailable) else type(error).__name__
+                print(f"[sources] Turbo lookup {host}: {reason}")
+        if failed:
+            raise SourceUnavailable("Turbo lookup incomplete")
+        return []
+
+    async def _lookup_embeds(self, kp_id, session, headers):
+        providers = await self._fetch_providers(f"{self.api_base}/api/players", kp_id, session, headers)
+        # Keep the verified Veoveo host; older endpoints stay excluded.
+        providers = [p for p in providers if str(p.get("type", "")).lower() != "veoveo"
+                     or urlparse(str(p.get("iframeUrl", ""))).hostname == "player.shortener2.link"]
+        results = await asyncio.gather(*(self._probe(p, session, headers) for p in providers))
+        live = [result for result in results if result]
+        if providers and not live:
+            raise SourceUnavailable("no reachable embeds")
+        return live
 
     async def _probe(self, provider, session, headers):
         url = provider.get("iframeUrl")
@@ -157,8 +232,7 @@ class MovieSources:
         cleaned = {**provider, "translations": [t for t in translations
                    if isinstance(t, dict) and allowed_embed(t.get("iframeUrl"))]}
         host = (urlparse(url).hostname or "").lower()
-        browser_turbo = (str(provider.get("type", "")).lower() == "turbo"
-                         and (host == "obrut.show" or host.endswith(".obrut.show")))
+        browser_turbo = str(provider.get("type", "")).lower() == "turbo" and is_turbo_embed(url)
 
         def unverified(reason):
             # A server-side probe is not playback. A temporary network error
@@ -218,7 +292,10 @@ class PlayerSourcePool:
     to the list; the first one that answers names the result.
     """
     def __init__(self, sources=None):
-        self.sources = sources if sources is not None else [(MovieSources(), SOURCE_TIMEOUT)]
+        self.sources = sources if sources is not None else [
+            (MovieSources("turbo"), SOURCE_TIMEOUT), (MovieSources(), SOURCE_TIMEOUT),
+            (MovieSources("collaps"), 5.5)
+        ]
 
     async def get(self, kp_id, session, headers):
         if not re.fullmatch(r"[1-9]\d{0,11}", str(kp_id)):
@@ -242,6 +319,10 @@ class PlayerSourcePool:
                 if url not in seen:
                     providers.append(provider)
                     seen.add(url)
-        # Keep the existing frontend group ID for sequential fallback to old APIs.
-        return {**available[0], "kp_id": str(kp_id), "providers": providers, "source": "fbp",
+        if not providers and len(available) < len(results):
+            raise SourceUnavailable("player lookup incomplete: a source is unavailable")
+        named = [result for result in available if result.get("title")]
+        metadata = next((result for result in named if result.get("year")), (named or available)[0])
+        # Keep the existing frontend group ID.
+        return {**metadata, "kp_id": str(kp_id), "providers": providers, "source": "fbp",
                 "origins": [result["source"] for result in available]}

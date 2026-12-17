@@ -38,6 +38,7 @@ import Notification from '@/components/notification/ToastMessage.vue'
 import FloatingBell from '@/components/FloatingBell.vue'
 import TelegramWebViewBanner from '@/components/TelegramWebViewBanner.vue'
 import { useMainStore } from '@/store/main'
+import { useThemeStore } from '@/store/theme'
 import { useNavbarStore } from '@/store/navbar'
 import { useFavoritesStore } from '@/store/favorites'
 import { useAuthStore } from '@/store/auth'
@@ -63,7 +64,7 @@ const isMobile = computed(() => store.isMobile)
 const MOBILE_BREAKPOINT = 768
 
 const updateIsMobile = () => {
-  store.setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
+  store.setIsMobile(window.innerWidth <= MOBILE_BREAKPOINT)
 }
 
 const handleKeyDown = (event) => {
@@ -85,7 +86,7 @@ const handleKeyDown = (event) => {
 onMounted(() => {
   // Стрелки (пульт телевизора) переводят фокус на соседний элемент на любой странице
   appSubscriptions.push(installSpatialNavigation())
-  store.setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
+  updateIsMobile()
   window.addEventListener('resize', updateIsMobile)
   document.addEventListener('keydown', handleKeyDown, true)
 
@@ -141,7 +142,8 @@ const toggleDimming = () => {
   store.toggleDimming()
 }
 
-const showGarland = computed(() => isNewYearPeriod())
+const theme = useThemeStore()
+const showGarland = computed(() => theme.theme === 'classic' && isNewYearPeriod())
 </script>
 
 <style>

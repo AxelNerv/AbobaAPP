@@ -1,5 +1,9 @@
 <template>
-  <span class="seasonal-card-decor" :class="{ 'seasonal-card-decor--preview': preview }" aria-hidden="true">
+  <span v-if="season === 'winter'" class="winter-card" :class="{ 'winter-card--preview': preview }" aria-hidden="true">
+    <span class="winter-frost"></span>
+    <span class="winter-snow"></span>
+  </span>
+  <span v-else-if="season === 'halloween'" class="seasonal-card-decor" :class="{ 'seasonal-card-decor--preview': preview }" aria-hidden="true">
     <span class="seasonal-card-top"></span>
     <span class="card-corner-web card-corner-web--left"></span>
     <span class="card-corner-web card-corner-web--right"></span>
@@ -14,7 +18,12 @@
 </template>
 
 <script setup>
-defineProps({ preview: Boolean })
+import { computed } from 'vue'
+import { useThemeStore } from '@/store/theme'
+
+const props = defineProps({ preview: { type: String, default: '' } })
+const theme = useThemeStore()
+const season = computed(() => props.preview || theme.theme)
 </script>
 
 <style scoped>

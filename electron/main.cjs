@@ -408,6 +408,9 @@ const updateShortcutIcons = (theme) => {
       halloweenIcon: app.isPackaged
         ? path.join(process.resourcesPath, 'icons', 'icon-halloween.ico')
         : path.join(APP_ROOT, 'build', 'icon-halloween.ico'),
+      winterIcon: app.isPackaged
+        ? path.join(process.resourcesPath, 'icons', 'icon-winter.ico')
+        : path.join(APP_ROOT, 'build', 'icon-winter.ico'),
       // Из исходников запущен electron.exe, поэтому установку узнаём по имени.
       ownsTarget: app.isPackaged
         ? (target) => samePath(target, process.execPath)
@@ -422,7 +425,11 @@ const updateShortcutIcons = (theme) => {
 
 handle('app:window-theme', (theme) => {
   const result = require('./windowTheme.cjs').setWindowTheme(mainWindow, theme, process.platform, {
-    icons: { classic: path.join(APP_ROOT, 'build', 'icon.ico'), halloween: path.join(APP_ROOT, 'build', 'icon-halloween.png') }, tray
+    icons: {
+      classic: path.join(APP_ROOT, 'build', 'icon.ico'),
+      halloween: path.join(APP_ROOT, 'build', 'icon-halloween.png'),
+      winter: path.join(APP_ROOT, 'build', 'icon-winter.png')
+    }, tray
   })
   try {
     updateShortcutIcons(theme)

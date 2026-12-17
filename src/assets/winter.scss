@@ -1,0 +1,255 @@
+// The wide desktop catalogue leaves the two pools of lamplight at the edges.
+html[data-theme='winter'] {
+  --bg-primary: #080f18;
+  --bg-secondary: #10171e;
+  --bg-tertiary: #1b242c;
+  --bg-modal: #10171e;
+  --bg-card: #172028;
+  --bg-side: #0b1118;
+  --text-color: #edf3f6;
+  --text-secondary: #bdc9d2;
+  --text-muted: #9cabb7;
+  --border-color: #e6f4ff1a;
+  --border-hover: #94c6aa80;
+  --neon-glow: none;
+  --neon-glow-hover: none;
+  --winter-ease: cubic-bezier(.22, 1, .36, 1);
+  --rail: 60px;
+
+  body { padding-left: 0; isolation: isolate; }
+  body::before {
+    left: var(--rail);
+    z-index: -2;
+    background: linear-gradient(#060d1638, #060d165c), url('./winter-night.webp') center / 100% 100% no-repeat;
+  }
+  .router-view-container { padding-left: var(--rail); }
+  .mainpage, .library {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1480px;
+    margin-inline: auto;
+    padding: 24px 24px 56px;
+  }
+  @media (min-width: 1180px) {
+    .mainpage, .library { width: 60%; margin-left: max(18%, (100% - 1480px) / 2); padding-inline: 0; }
+    .lib-head-right { margin-right: 0; }
+    .grid.card-size-medium, .lib-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  }
+  @media (max-width: 1179px) {
+    body::before { background-image: linear-gradient(#060d1699, #060d16ad), url('./winter-night.webp'); }
+    .mainpage .input-wrapper { max-width: min(600px, calc(100% - 104px)); }
+  }
+  @media (max-width: 1179px) and (max-aspect-ratio: 7/5) {
+    body::before { background-size: cover; background-position: 90% center; }
+  }
+  @media (min-aspect-ratio: 21/10) {
+    body::before { background-size: cover; background-position: center 62%; }
+  }
+  @media (max-width: 768px) {
+    --rail: 0px;
+    .mainpage, .library { padding: 16px 16px 48px; }
+    .mainpage .input-wrapper { max-width: none; }
+    .lib-head-right { margin-right: 0; }
+    .grid.card-size-medium { grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr)); }
+  }
+
+  &.is-desktop-app .app-drag-strip, .sidebar, .mobile-navbar, .app-header {
+    background: var(--bg-side);
+    border-color: var(--border-color);
+    box-shadow: none;
+  }
+  .sidebar { padding-block: 16px; transition: none; }
+  .sidebar-logo {
+    width: 40px;
+    height: 40px;
+    background: url('./winter-logo.svg') center / contain no-repeat;
+    box-shadow: none;
+    .logo-ab { opacity: 0; }
+  }
+  .sidebar-nav { gap: 4px; }
+  .sidebar .nav-item {
+    padding: 8px;
+    gap: 8px;
+    min-height: 40px;
+    color: var(--text-secondary);
+    transition: color 160ms var(--winter-ease), background-color 160ms var(--winter-ease);
+    .nav-icon { width: 28px; height: 24px; }
+    .nav-icon, .nav-icon .app-icon { filter: none; }
+    &:is(.router-link-active, :hover, :focus-visible) {
+      background: #94c6aa16;
+      color: var(--accent-color);
+      .nav-icon, .nav-icon .app-icon { filter: none; }
+    }
+  }
+  .nav-label { font-size: 14px; }
+  .bell-btn, .settings-btn, .bell-popup, .settings-modal__content, .settings-grid > .card, .interface-card {
+    background: var(--bg-modal);
+    border-color: var(--border-color);
+    box-shadow: none;
+  }
+  .bell-btn, .settings-btn { color: var(--accent-color); }
+  .bell-btn:hover, .bell-btn.active, .settings-btn:hover { background: var(--bg-tertiary); border-color: var(--border-hover); }
+  .settings-modal__content { background: var(--bg-side); }
+  .settings-ghost { top: 16px; right: 56px; width: 32px; height: 36px; }
+  .settings-page--embedded .settings-head { padding-right: 80px; }
+  .settings-title, .lib-name, .card-head h2, .theme-confirmation h2 { font-weight: 600; letter-spacing: 0; }
+  .settings-grid { gap: 16px; }
+  .settings-grid > .card { padding: 20px; }
+  .settings-grid .dot.ok { box-shadow: none; }
+  .settings-grid .subcards { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+  .settings-lead, .settings-grid .card-text:not(.card-text--error), .lib-tab:not(.active),
+  .lib-logout:not(:hover), .lib-clear:not(:hover), .lib-chip:not(.active) { color: var(--text-secondary); }
+  .settings-grid :is(.tile-hint, .toggle-hint, .card-hint, .badge.muted), .lib-total {
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+  .lib-chip, .lib-clear, .lib-logout, .bell-btn, .search-type-buttons button {
+    transition: color 160ms var(--winter-ease), border-color 160ms var(--winter-ease), background-color 160ms var(--winter-ease);
+  }
+  .player-btn, .progress-resume { background: var(--bg-modal); border-color: var(--border-color); }
+  .player-btn:hover { background: var(--bg-tertiary); border-color: var(--border-hover); box-shadow: none; }
+  .settings-grid .btn-primary, .confirmation-actions button:last-child {
+    background: var(--accent-color);
+    color: #10251e;
+    border-color: transparent;
+    &:hover:not(:disabled) { background: var(--accent-light); }
+  }
+  .settings-modal__content::before, .sidebar::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset: 0 auto auto 0;
+    width: 56px;
+    height: 64px;
+    background: url('./winter-frost.svg') left top / contain no-repeat;
+    opacity: .44;
+  }
+  .sidebar::after { top: auto; bottom: 0; transform: scaleY(-1); }
+  .search-container { padding: 0; }
+  .mainpage h2 {
+    font-size: 18px;
+    margin: 24px 0 16px;
+    &::before { background: var(--accent-color); height: 16px; }
+  }
+  .search-input, .lib-search-input {
+    background: #121b24f5;
+    border-color: var(--border-color);
+    color: var(--text-color);
+    &::placeholder { color: var(--text-muted); }
+    &:focus { border-color: var(--accent-color); box-shadow: none; }
+  }
+  .lib-avatar { background: #244035; color: #d3e8da; font-weight: 600; }
+  .lib-search-icon { color: var(--text-muted); }
+  .lib-kicker, .lib-badge, .poster-type, .settings-grid .badge {
+    letter-spacing: 0;
+    text-transform: none;
+    font-weight: 500;
+    font-size: 12px;
+  }
+  .lib-grid, .grid[class*='card-size-'] { gap: 24px 16px; }
+  .movie-card, .lib-card {
+    box-sizing: border-box;
+    overflow: visible;
+    isolation: isolate;
+    border-radius: 12px;
+    background: #111a23f5;
+    border-color: var(--border-color);
+    transition: background-color 160ms var(--winter-ease), border-color 160ms var(--winter-ease);
+    &:is(:hover, :focus-within, .active):not(.hover-disabled) {
+      transform: none;
+      background: #1b292e;
+      border-color: var(--accent-color);
+      box-shadow: none;
+    }
+    &.has-border { border-color: var(--accent-color); }
+    .movie-poster-container { --movie-poster-hover-transform: none; }
+    .movie-poster-frame, .lib-poster { border-radius: 11px 11px 0 0; }
+    .poster-type, .ratings-overlay, .lib-badge, .lib-card-actions, .delete-button { z-index: 3; }
+    .movie-details, .lib-caption { padding: 12px 12px 16px; }
+    .movie-header h3, .lib-card-title { font-size: 14px; line-height: 1.3; letter-spacing: 0; }
+    .movie-details.variant-related { --movie-title-max-height: 2.6em; }
+  }
+  .lib-card-sub, .lib-kicker, .lib-tab-count, .lib-group-count, .movie-details :is(.year, .original-title, .genre-tag, .genre-count) {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .lib-card:focus-within .lib-remove { opacity: 1; }
+  @media (max-width: 768px) {
+    .lib-grid, .grid[class*='card-size-'] { gap: 20px 12px; }
+    .movie-card .movie-details, .lib-card .lib-caption { padding: 8px 8px 12px; }
+    .settings-grid > .card { padding: 16px; }
+    .lib-controls { gap: 12px; }
+    .lib-chip, .lib-tab { font-size: 14px; }
+    .lib-tabs { gap: 16px; }
+    .lib-tab-count { margin-left: 4px; }
+    .lib-chip { padding: 8px 12px; }
+  }
+}
+
+// Keep the preview independent of the currently active theme.
+.winter-card {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.winter-frost {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  &::before, &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: min(40%, 76px);
+    aspect-ratio: 88 / 96;
+    background: url('./winter-frost.svg') top left / contain no-repeat;
+    opacity: .36;
+    transform-origin: top left;
+    transform: scale(.64);
+    transition: opacity 240ms ease-out, transform 440ms cubic-bezier(.22, 1, .36, 1);
+  }
+  &::after { left: auto; right: 0; transform-origin: top right; transform: scale(-.64, .64); }
+}
+.winter-snow {
+  position: absolute;
+  bottom: -5px;
+  left: 1px;
+  right: 1px;
+  height: 11px;
+  background: url('./winter-snow.svg') center / 100% 100% no-repeat;
+  opacity: .82;
+}
+:is(.movie-card, .lib-card):nth-child(even) .winter-snow { transform: scaleX(-1); }
+:is(.movie-card, .lib-card):is(:hover, :focus-within, .active):not(.hover-disabled), .winter-card--preview {
+  .winter-frost::before { opacity: .94; transform: scale(1); }
+  .winter-frost::after { opacity: .94; transform: scale(-1, 1); }
+  .winter-snow { opacity: 1; }
+}
+.winter-card--preview .winter-snow { bottom: -3px; height: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.movie-card, .lib-card):is(:hover, :focus-within):not(.hover-disabled) .winter-snow::after {
+    content: '';
+    position: absolute;
+    left: 14%;
+    top: 5px;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #e1f4ff;
+    box-shadow: 4px -2px 0 -1px #fff, 14px 0 0 -1px #bed7e7, 42px -3px #dceffa, 64px -1px 0 -1px white;
+    animation: snow-dust 780ms ease-in both;
+  }
+  @keyframes snow-dust {
+    from { opacity: 0; transform: translateY(-2px); }
+    30% { opacity: 1; }
+    to { opacity: 0; transform: translate(4px, 14px); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winter-frost::before, .winter-frost::after { transition: none; }
+}

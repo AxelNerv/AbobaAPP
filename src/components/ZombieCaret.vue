@@ -1,6 +1,16 @@
 <template>
-  <span v-show="visible" ref="caret" class="zombie-caret" :class="{ 'zombie-caret--walking': walking }" :style="position" aria-hidden="true">
-    <svg width="14" height="22" viewBox="0 0 14 22" fill="none">
+  <span v-show="visible" ref="caret" class="zombie-caret" :class="{ 'zombie-caret--walking': walking, 'sled-caret': winter }" :style="position" aria-hidden="true">
+    <svg v-if="winter" width="24" height="22" viewBox="0 0 24 22" fill="none">
+      <g class="sled">
+        <path d="M3 5h8v8H3z" fill="#94c6aa" />
+        <path d="M7 5v8M2 7h10M7 5C2 4 5 0 7 5c2-5 5-1 0 0Z" stroke="#f8dfa9" stroke-width="1.2" />
+        <path d="M11 8h6v5h-6z" fill="#bd6554" />
+        <path d="M14 8v5" stroke="#f8dfa9" stroke-width="1.3" />
+        <path d="M2 13h16M6 14l-2 4m12-4-2 4" stroke="#c69461" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M2 18h15q5 0 5-4c0-2-2-2-2-1" stroke="#deecf3" stroke-width="1.5" stroke-linecap="round" />
+      </g>
+    </svg>
+    <svg v-else-if="enabled" width="14" height="22" viewBox="0 0 14 22" fill="none">
       <path d="M4 2h7v7H4Z" fill="#a3b78e" stroke="#d1d8b5" stroke-width=".6" />
       <path d="M4 3V1h7v3L9 2 7 3 5 2Z" fill="#59614f" />
       <path d="M6 5h.5m3 0h.5M8 7h2" stroke="#2d302a" stroke-linecap="round" />
@@ -18,7 +28,8 @@ import { useThemeStore } from '@/store/theme'
 
 const props = defineProps({ input: { type: Object, default: null }, value: { type: String, default: '' } })
 const theme = useThemeStore()
-const enabled = computed(() => theme.theme === 'halloween')
+const winter = computed(() => theme.theme === 'winter')
+const enabled = computed(() => winter.value || theme.theme === 'halloween')
 const caret = ref(null)
 const visible = ref(false)
 const walking = ref(false)
@@ -37,8 +48,9 @@ const hide = () => {
 }
 const update = () => {
   const input = currentInput
-  if (!input || !enabled.value || composing || document.activeElement !== input ||
-      input.selectionStart == null || input.selectionStart !== input.selectionEnd) { hide(); return }
+  // Keep the placeholder and the characters after an insertion point readable.
+  if (!input || !enabled.value || composing || document.activeElement !== input || !input.value ||
+      input.selectionStart !== input.value.length || input.selectionStart !== input.selectionEnd) { hide(); return }
   const style = window.getComputedStyle(input)
   // Keep the native caret for RTL, selection, IME and unsupported measurements.
   if (style.direction === 'rtl') { hide(); return }
@@ -52,8 +64,8 @@ const update = () => {
   const padding = parseFloat(style.paddingLeft) || 0
   const x = padding + (parseFloat(style.borderLeftWidth) || 0) + context.measureText(text).width +
     (parseFloat(style.letterSpacing) || 0) * [...text].length - input.scrollLeft
-  const right = rect.width - (parseFloat(style.paddingRight) || 0)
-  if (x < padding || x + 14 > right) { hide(); return }
+  const right = rect.width - (parseFloat(style.paddingRight) || 0) - (input.type === 'search' ? 16 : 0)
+  if (x < padding || x + (winter.value ? 25 : 15) > right) { hide(); return }
   position.value = { left: `${rect.left - parent.left + x + 1}px`, top: `${rect.top - parent.top + rect.height / 2}px` }
   visible.value = true
   input.classList.add('zombie-caret-native-hidden')
@@ -67,7 +79,7 @@ const onInput = () => {
 const compositionStart = () => { composing = true; hide() }
 const compositionEnd = () => { composing = false; onInput() }
 const events = {
-  focus: update, blur: hide, input: onInput, keyup: update, click: update,
+  focus: update, blur: hide, input: onInput, keyup: update, click: update, selectionchange: update,
   select: update, scroll: update, compositionstart: compositionStart, compositionend: compositionEnd
 }
 const detach = () => {
@@ -86,13 +98,22 @@ watch(() => props.input, input => {
   window.addEventListener('resize', update)
   void nextTick(update)
 }, { flush: 'post', immediate: true })
-watch([enabled, () => props.value], () => void nextTick(update))
+watch([() => theme.theme, () => props.value], () => void nextTick(update))
 onBeforeUnmount(() => { detach(); clearTimeout(walkTimer) })
 </script>
 
 <style scoped>
 .zombie-caret { position: absolute; z-index: 6; width: 14px; height: 22px; transform: translateY(-50%); pointer-events: none; }
 .zombie-caret svg { display: block; }
+.sled-caret { width: 24px; }
+@media (prefers-reduced-motion: no-preference) {
+  .zombie-caret--walking .sled { animation: sled-glide 240ms cubic-bezier(.22, 1, .36, 1); }
+}
+@keyframes sled-glide {
+  from { transform: translateX(-1px); }
+  45% { transform: translate(1px, -1.5px); }
+  to { transform: translate(0); }
+}
 :global(.zombie-caret-native-hidden) { caret-color: transparent !important; }
 .zombie-leg, .zombie-arm { transform-box: fill-box; transform-origin: top center; }
 .zombie-caret--walking .zombie-leg { animation: zombie-step 220ms ease-in-out infinite alternate; }

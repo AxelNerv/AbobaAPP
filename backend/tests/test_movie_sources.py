@@ -1,5 +1,6 @@
 """Public-source integration against a local HTTP server, no user data."""
 import asyncio
+from contextlib import asynccontextmanager
 import json
 from pathlib import Path
 import sys
@@ -45,6 +46,9 @@ class LookupTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.calls = []
         self.api_status = 200
+        self.mirror_data = {"data": [
+            {"type": "TURBO", "iframeUrl": "https://x.obrut.show/working"},
+        ]}
         self.broken_status = 403
         self.redirect_target = "/working"
         self.api_data = {"data": [
@@ -61,6 +65,17 @@ class LookupTests(unittest.IsolatedAsyncioTestCase):
             if request.path == "/api/players":
                 await asyncio.sleep(.03)
                 return web.json_response(self.api_data, status=self.api_status)
+            if request.path == "/kinobox/api/players":
+                return web.json_response(self.mirror_data)
+            if request.path == "/embed/kp/687595":
+                return web.Response(
+                    text='<title>Кухня (6 сезон) - 101 серия</title>'
+                         '<script src="/player-venom/player.js"></script>'
+                         '<script src="/js/listen-player.js"></script>',
+                    content_type="text/html",
+                )
+            if request.path.startswith("/embed/kp/"):
+                return web.Response(status=self.broken_status)
             if request.path == "/working":
                 return web.Response(text='<title>Кухня (6 сезон) - 101 серия</title>', content_type="text/html")
             if request.path == "/redirect":
@@ -96,6 +111,76 @@ class LookupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([p["type"] for p in result["providers"]], ["Collaps"])
         self.assertEqual(len(result["providers"][0]["translations"]), 1)
         self.assertNotIn("/admin", self.calls)
+
+    async def test_turbo_uses_primary_and_shares_inflight_lookup(self):
+        source = MovieSources("turbo")
+        self.api_data = {"data": [{"type": "Turbo", "iframeUrl": "https://x.obrut.show/working"}]}
+        results = await asyncio.gather(*(source.get("687595", self.session, {}) for _ in range(2)))
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(results[0]["providers"][0]["type"], "Turbo")
+        self.assertEqual(self.calls, ["/api/players", "/working"])
+
+    async def test_turbo_serializes_embed_checks_for_different_movies(self):
+        source = MovieSources("turbo")
+        active = peak = 0
+
+        @asynccontextmanager
+        async def get(url, **kwargs):
+            nonlocal active, peak
+            active += 1
+            peak = max(active, peak)
+            try:
+                await asyncio.sleep(0)
+                yield SimpleNamespace(status=403)
+            finally:
+                active -= 1
+
+        session = SimpleNamespace(get=get)
+        urls = ["https://x.obrut.show/film/1", "https://x.obrut.show/film/2"]
+        results = await asyncio.gather(*(
+            source._probe({"type": "Turbo", "iframeUrl": url}, session, {}) for url in urls
+        ))
+        self.assertEqual(peak, 1)
+        self.assertEqual([result[0]["iframeUrl"] for result in results], urls)
+
+    async def test_turbo_tries_mirror_on_failure_without_probing_other_hosts(self):
+        source = MovieSources("turbo")
+        for status in (200, 503):
+            with self.subTest(status=status):
+                source.cache.clear()
+                self.calls.clear()
+                self.api_status = status
+                self.api_data = {"data": [{"type": "Turbo", "iframeUrl": "https://api.nextembed.ws/unauthorized"}]}
+                result = await source.get("687595", self.session, {})
+                self.assertEqual(result["providers"][0]["type"], "Turbo")
+                self.assertEqual(self.calls, ["/api/players", "/kinobox/api/players", "/working"])
+
+    async def test_turbo_replaces_missing_embed_with_mirror(self):
+        source = MovieSources("turbo")
+        self.api_data = {"data": [{"type": "Turbo", "iframeUrl": "https://x.obrut.show/missing"}]}
+        self.broken_status = 404
+        result = await source.get("687595", self.session, {})
+        self.assertEqual(result["providers"][0]["iframeUrl"], "https://x.obrut.show/working")
+        self.assertEqual(self.calls, ["/api/players", "/missing", "/kinobox/api/players", "/working"])
+
+    async def test_direct_collaps_uses_one_request_without_fbp(self):
+        source = MovieSources("collaps")
+        result = await source.get("687595", self.session, {})
+        self.assertEqual(result["title"], "Кухня")
+        self.assertEqual(result["providers"][0]["iframeUrl"], "https://api.ortified.ws/embed/kp/687595")
+        self.assertEqual(await source.get("687595", self.session, {}), result)
+        self.assertEqual(self.calls, ["/embed/kp/687595"])
+
+    async def test_direct_collaps_distinguishes_not_found_from_broken_embed(self):
+        source = MovieSources("collaps")
+        self.broken_status = 404
+        self.assertEqual((await source.get("1", self.session, {}))["providers"], [])
+        self.broken_status = 200
+        with self.assertRaisesRegex(SourceUnavailable, "embed is not HTML"):
+            await source.get("2", self.session, {})
+        self.broken_status = 503
+        with self.assertRaisesRegex(SourceUnavailable, "embed HTTP 503"):
+            await source.get("2", self.session, {})
 
     async def test_metadata_and_player_requests_share_lookup_and_cache(self):
         one, two = await asyncio.gather(self.get(), self.get())
@@ -232,8 +317,7 @@ class LookupTests(unittest.IsolatedAsyncioTestCase):
 
 
 class PoolTests(unittest.IsolatedAsyncioTestCase):
-    """The pool asks every player API together. In production it holds FBP
-    alone (reyhoho removed 03.11); these checks keep it ready for new sources."""
+    """The pool asks the Turbo lookup, FBP and direct Collaps together."""
     def setUp(self):
         self.primary = {"kp_id": "10453010", "source": "fbp", "title": "Железное лёгкое", "providers": [
             {"type": "Turbo", "iframeUrl": "https://x.obrut.show/embed/film"}]}
@@ -246,9 +330,9 @@ class PoolTests(unittest.IsolatedAsyncioTestCase):
     async def get(self):
         return await self.pool.get("10453010", None, {})
 
-    def test_production_pool_holds_only_live_fbp(self):
+    def test_production_pool_has_a_source_independent_of_fbp(self):
         sources = PlayerSourcePool().sources
-        self.assertEqual([source.source for source, _ in sources], ["fbp"])
+        self.assertEqual([source.source for source, _ in sources], ["turbo", "fbp", "collaps"])
 
     async def test_players_of_all_sources_are_available_together(self):
         result = await self.get()
@@ -282,6 +366,12 @@ class PoolTests(unittest.IsolatedAsyncioTestCase):
         self.first.get.side_effect = SourceUnavailable("offline")
         self.second.get.side_effect = SourceUnavailable("offline")
         with self.assertRaises(SourceUnavailable):
+            await self.get()
+
+    async def test_partial_failure_without_any_players_is_not_a_definitive_empty_result(self):
+        self.first.get.side_effect = SourceUnavailable("HTTP 502")
+        self.extra["providers"] = []
+        with self.assertRaisesRegex(SourceUnavailable, "player lookup incomplete"):
             await self.get()
 
     async def test_bad_id_does_not_call_any_api(self):

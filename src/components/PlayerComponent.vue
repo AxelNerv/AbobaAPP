@@ -56,7 +56,7 @@
         ></iframe>
         <SpinnerLoading
           v-if="iframeLoading"
-          :text="`Загружается плеер: ${selectedPlayerInternal ? getProviderDisplayName(selectedPlayerInternal) : 'Загружается список плееров'}\nЕсли плеер не грузится, то смените плеер выше или включите VPN`"
+          :text="selectedPlayerInternal ? `Открываем ${getProviderDisplayName(selectedPlayerInternal)}\nЕсли видео не запускается, выберите другой источник` : 'Ищем источники видео'"
           style="white-space: pre-line"
         />
         <!-- Плееры не найдены ни в одном источнике -->
@@ -64,7 +64,7 @@
           v-if="!iframeLoading && !selectedPlayerInternal && playersInternal.length === 0"
           class="no-players-msg"
         >
-          <span class="no-players-icon">🎬</span>
+          <AppIcon class="no-players-icon" name="movie" :size="40" />
           <p>Плееры для этого фильма пока недоступны</p>
           <p class="no-players-sub">Попробуйте позже или поищите фильм в другом месте</p>
         </div>
@@ -656,12 +656,14 @@ const toggleDimming = () => {
   }
 }
 
-const onIframeLoad = () => {
+const onIframeLoad = (event) => {
   // Clearing an exhausted source navigates the iframe to a blank page. That
   // load must not hide the spinner while the next API request is in progress.
   if (!selectedPlayerInternal.value || playerDisposed) return
   iframeLoading.value = false
   clearLoadWatchdog()
+  // Arm the media listener before the first click, not ten seconds later.
+  if (event) void checkPlayback()
 }
 
 const onKeyDown = (event) => {
@@ -863,9 +865,8 @@ const handlePlayerSelect = (player) => {
 
 // ── Авто-скип зависших плееров ───────────────────────────────────────────
 // Если iframe не загрузился за LOAD_TIMEOUT_MS — источник, скорее всего, мёртв
-// (висит). Пробуем следующий по приоритету. Это ловит зависшие источники;
-// «загрузился, но внутри ошибка» поймать нельзя (cross-origin), но дефолт
-// на Turbo делает это редкостью.
+// (висит). Пробуем следующий по приоритету. Запуск видео внутри Turbo
+// отдельно проверяет checkPlayback в Electron.
 const LOAD_TIMEOUT_MS = 12000
 let loadWatchdog = null
 const autoTriedKeys = ref(new Set())
@@ -947,11 +948,25 @@ let lastPlaybackRecovery = -Infinity
 const checkPlayback = async () => {
   const current = selectedPlayerInternal.value
   if (playerDisposed || playbackBusy || !current || !window.electronAPI?.player?.readPlayback) return
+  const isTurbo = normalizeKey(getProviderDisplayName(current)) === 'TURBO'
+  if (!isTurbo && !iframeLoading.value) return
   playbackBusy = true
   try {
     const state = await window.electronAPI.player.readPlayback(current.iframe)
     if (playerDisposed || current !== selectedPlayerInternal.value) return
-    if (!stallDetector.sample(state, Date.now())) return
+    // Collaps can already render its media element while a secondary resource
+    // still blocks the iframe load event. Don't drop this working reserve.
+    if (state && iframeLoading.value) onIframeLoad()
+    if (!isTurbo) return
+    const now = Date.now()
+    const stalled = stallDetector.sample(state, now)
+    if (stallDetector.startupFailed(state, now)) {
+      stallDetector.reset()
+      console.warn('[player] Turbo: видео не стартовало после попытки воспроизведения; пробуем резерв')
+      goToNextWorkingPlayer()
+      return
+    }
+    if (!stalled) return
     stallDetector.reset()
     // One same-player reload per five minutes; a failed CDN must not produce
     // an endless restart loop. The next failure tries the existing reserves.

@@ -1,4 +1,5 @@
 <template>
+  <div v-if="theme.theme === 'winter' && ['home', 'library'].includes($route.name)" class="winter-air" aria-hidden="true"></div>
   <div v-if="theme.theme === 'halloween'" class="seasonal-details" aria-hidden="true">
     <div class="background-lights">
       <i class="warm-light light-porch"></i><i class="warm-light light-pumpkin"></i>
@@ -17,6 +18,23 @@ const theme = useThemeStore()
 </script>
 
 <style scoped>
+/* One short flurry on entering the catalogue, never a timer per flake. */
+@media (prefers-reduced-motion: no-preference) {
+  .winter-air { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .winter-air::before, .winter-air::after {
+    content: '';
+    position: absolute;
+    inset: -120px 0 0;
+    background: url('@/assets/winter-flakes.svg') 0 0 / 320px 260px repeat;
+    animation: flurry 9s linear both;
+  }
+  .winter-air::after { background-size: 480px 390px; background-position: 76px 34px; animation-duration: 6s; }
+}
+@keyframes flurry {
+  from { opacity: 0; transform: translate(-12px, 0); }
+  16%, 64% { opacity: .6; }
+  to { opacity: 0; transform: translate(10px, 120px); }
+}
 .seasonal-details { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 .corner-web { position: absolute; top: 0; left: 60px; width: clamp(90px, 12vw, 170px); color: #d4b4c3; stroke: currentColor; stroke-width: .7; opacity: .12; }
 .background-lights { position: absolute; left: 50%; top: 50%; width: max(100vw, calc(100vh * 1.77683)); height: max(100vh, calc(100vw * .5628)); transform: translate(-50%, -50%); }

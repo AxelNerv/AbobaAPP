@@ -16,7 +16,7 @@ const path = require('path')
 const fs = require('fs')
 
 const NAME = 'AbobaTV'
-const THEMES = ['classic', 'halloween']
+const THEMES = ['classic', 'halloween', 'winter']
 
 const samePath = (a, b) => !!a && !!b &&
   path.win32.normalize(a).toLowerCase() === path.win32.normalize(b).toLowerCase()
@@ -29,7 +29,8 @@ const shortcutPaths = ({ appData, desktop, publicDesktop, programData }) => [
   appData && path.win32.join(appData, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar', `${NAME}.lnk`)
 ].filter(Boolean)
 
-const createShortcutIcons = ({ shell, paths, halloweenIcon, ownsTarget, exists = fs.existsSync }) => {
+const createShortcutIcons = ({ shell, paths, halloweenIcon, winterIcon, ownsTarget, exists = fs.existsSync }) => {
+  const icons = { halloween: halloweenIcon, winter: winterIcon }
   // Тема применяется при каждом изменении оформления: ярлык без прав
   // не переписываем снова и снова, хватит одной попытки за запуск.
   const denied = new Set()
@@ -37,13 +38,13 @@ const createShortcutIcons = ({ shell, paths, halloweenIcon, ownsTarget, exists =
     const result = { updated: [], failed: [] }
     if (!THEMES.includes(theme)) return result
     // Без файла значка ярлык остался бы с пустой картинкой — лучше не трогать.
-    if (theme === 'halloween' && !exists(halloweenIcon)) return result
+    if (theme !== 'classic' && (!icons[theme] || !exists(icons[theme]))) return result
     for (const file of paths) {
       if (!exists(file)) continue
       let link
       try { link = shell.readShortcutLink(file) } catch { continue }
       if (!link?.target || !ownsTarget(link.target)) continue
-      const icon = theme === 'halloween' ? halloweenIcon : link.target
+      const icon = icons[theme] || link.target
       if (samePath(link.icon, icon) && !link.iconIndex) continue
       const key = `${file}|${icon}`
       if (denied.has(key)) continue

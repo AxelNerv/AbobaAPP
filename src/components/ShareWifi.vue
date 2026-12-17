@@ -648,10 +648,10 @@ onMounted(async () => {
   height: 15px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.55);
-  transition: left 0.18s, background 0.18s;
+  transition: transform 0.18s, background-color 0.18s;
 }
 .switch.on { background: var(--accent-color, #00e5ff); }
-.switch.on .knob { left: 20px; background: #04121a; }
+.switch.on .knob { transform: translateX(17px); background: #04121a; }
 
 /* ── Плитки действий ── */
 .tiles {

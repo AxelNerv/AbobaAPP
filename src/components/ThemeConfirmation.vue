@@ -1,9 +1,9 @@
 <template>
   <Teleport to="body">
     <dialog ref="dialog" class="theme-confirmation" aria-labelledby="theme-confirm-title" aria-describedby="theme-confirm-detail" @cancel.prevent.stop="emit('cancel')" @keydown.esc.stop.prevent="emit('cancel')" @click.stop>
-      <SeasonalGhost />
+      <SeasonalGhost :preview="themeId" />
       <h2 id="theme-confirm-title">Применить тему «{{ name }}»?</h2>
-      <p id="theme-confirm-detail">{{ desktop ? 'Приложение перезапустится. Просмотр прервётся; раздачу по Wi-Fi потребуется включить снова.' : 'Страница перезагрузится. Текущий просмотр прервётся.' }} Классические настройки цвета и фона сохранятся.</p>
+      <p id="theme-confirm-detail">{{ desktop ? 'Приложение перезапустится и прервёт просмотр. Раздачу по Wi-Fi нужно будет включить заново.' : 'Страница перезагрузится и прервёт просмотр.' }} Цвет и фон классической темы сохранятся.</p>
       <p v-if="error" role="alert" class="confirmation-error">{{ error }}</p>
       <div class="confirmation-actions">
         <button type="button" :disabled="busy" autofocus @click="emit('cancel')">Нет</button>
@@ -15,7 +15,7 @@
 <script setup>
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import SeasonalGhost from './SeasonalGhost.vue'
-defineProps({ name: String, desktop: Boolean, busy: Boolean, error: String })
+defineProps({ name: String, themeId: String, desktop: Boolean, busy: Boolean, error: String })
 const emit = defineEmits(['cancel', 'confirm'])
 const dialog = ref(null)
 let previousFocus

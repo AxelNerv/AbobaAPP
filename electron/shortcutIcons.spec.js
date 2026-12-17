@@ -30,6 +30,18 @@ const setup = (links, readOnly) => {
 }
 
 describe('значок ярлыков под тему', () => {
+  it('ставит зимний значок только своему ярлыку и возвращает исходный', () => {
+    const winterIcon = ICO.replace('halloween', 'winter')
+    const links = { [START]: { target: EXE, icon: ICO }, [DESKTOP]: { target: 'other', icon: ICO } }
+    const update = createShortcutIcons({
+      shell: fakeShell(links), paths: [START, DESKTOP], winterIcon,
+      ownsTarget: target => target === EXE, exists: file => file === winterIcon || file in links
+    })
+    expect(update('winter').updated).toEqual([START])
+    expect(links[START].icon).toBe(winterIcon)
+    expect(update('classic').updated).toEqual([START])
+    expect(links[START].icon).toBe(EXE)
+  })
   it('Хэллоуин ставит ярлыкам AbobaTV свой .ico, классика возвращает значок exe', () => {
     const links = {
       [START]: { target: EXE, icon: EXE, iconIndex: 0, appUserModelId: 'tv.aboba.desktop' },

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import halloweenLogo from '@/assets/halloween-logo.svg'
+import winterLogo from '@/assets/winter-logo.svg'
 
 /**
  * Оформление: цвет акцента (обводка кнопок, постеров, подсветка фокуса)
@@ -22,8 +23,14 @@ export const BACKGROUNDS = [
 
 export const THEMES = [
   { id: 'classic', name: 'Классическая', description: 'Привычное оформление AbobaTV' },
-  { id: 'halloween', name: 'Хэллоуин', description: 'Осенняя ночь, фонари и немного магии' }
+  { id: 'halloween', name: 'Хэллоуин', description: 'Тыквы, паутина и летучие мыши' },
+  { id: 'winter', name: 'Новый год', description: 'Снежная дорога, фонари и иней' }
 ]
+
+const seasonal = {
+  halloween: { color: '#c48063', icon: halloweenLogo },
+  winter: { color: '#94c6aa', icon: winterLogo }
+}
 
 const DEFAULT_CUSTOM = '#ff4081'
 
@@ -67,10 +74,12 @@ export const useThemeStore = defineStore('theme', {
   }),
 
   getters: {
-    palette: (state) =>
-      state.theme === 'halloween' ? paletteFor('#c48063') : state.accent === 'custom'
+    palette: (state) => {
+      if (Object.hasOwn(seasonal, state.theme)) return paletteFor(seasonal[state.theme].color)
+      return state.accent === 'custom'
         ? paletteFor(state.customColor)
         : ACCENT_PRESETS.find((preset) => preset.id === state.accent) || ACCENT_PRESETS[0]
+    }
   },
 
   actions: {
@@ -104,11 +113,12 @@ export const useThemeStore = defineStore('theme', {
       root.style.setProperty('--accent-hover', palette.hover)
       root.style.setProperty('--accent-light', palette.light)
       root.style.setProperty('--accent-dark', palette.dark)
-      root.dataset.bg = this.theme === 'halloween' ? 'glow' : this.background
       root.dataset.theme = THEMES.some((item) => item.id === this.theme) ? this.theme : 'classic'
+      const preset = seasonal[root.dataset.theme]
+      root.dataset.bg = preset ? 'glow' : this.background
       for (const icon of document.querySelectorAll('link[rel~="icon"]')) {
         if (!icon.dataset.classicHref) icon.dataset.classicHref = icon.getAttribute('href') || '/favicon.ico'
-        icon.setAttribute('href', this.theme === 'halloween' ? halloweenLogo : icon.dataset.classicHref)
+        icon.setAttribute('href', preset?.icon || icon.dataset.classicHref)
       }
       if (window.electronAPI?.setWindowTheme) {
         void window.electronAPI.setWindowTheme(root.dataset.theme).catch((error) => {

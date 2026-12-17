@@ -4,6 +4,18 @@ import { createPlaybackStallDetector } from './playbackStall'
 const playing = time => ({ time, paused: false, ended: false, readyState: 4, error: 0 })
 
 describe('длительное зависание видео Turbo', () => {
+  it('различает мгновенный срыв старта и паузу с загруженным видео', () => {
+    const detector = createPlaybackStallDetector()
+    const paused = { ...playing(0), paused: true, readyState: 0 }
+    expect(detector.startupFailed(paused, 0)).toBe(false)
+    expect(detector.startupFailed(paused, 60_000)).toBe(false)
+    const failed = { ...paused, pendingPlay: true }
+    expect(detector.startupFailed(failed, 70_000)).toBe(false)
+    expect(detector.startupFailed(failed, 99_999)).toBe(false)
+    expect(detector.startupFailed(failed, 100_000)).toBe(true)
+    expect(detector.startupFailed({ ...failed, readyState: 1 }, 110_000)).toBe(false)
+    expect(detector.startupFailed(paused, 200_000)).toBe(false)
+  })
   it('после трёх серий распознаёт зависшую четвёртую даже с готовым буфером', () => {
     const detector = createPlaybackStallDetector()
     for (let tick = 0; tick < 1080; tick++) {

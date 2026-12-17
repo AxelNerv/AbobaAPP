@@ -17,7 +17,7 @@
             <span v-for="card in 3" :key="card" class="theme-preview-card">
               <span class="theme-preview-art"></span>
               <span class="theme-preview-caption"><i></i><i></i></span>
-              <SeasonalCardDecor v-if="item.id === 'halloween'" preview />
+              <SeasonalCardDecor v-if="item.id !== 'classic'" :preview="item.id" />
             </span>
           </span>
         </span>
@@ -25,7 +25,7 @@
         <AppIcon v-if="theme.theme === item.id" name="check" :size="18" class="theme-check" />
       </button>
     </div>
-    <p class="theme-hint">Хэллоуин меняет фон, цвета и карточки: летучие мыши, паутина и стекающие капли. Классические настройки сохраняются. Смена темы — после подтверждения перезапуска.</p>
+    <p class="theme-hint">После подтверждения {{ desktopApi ? 'приложение перезапустится' : 'страница перезагрузится' }}. Цвет и фон классической темы сохранятся.</p>
     <p v-if="theme.theme === 'classic'" class="card-text">Цвет обводки кнопок, постеров и подсветки. Меняется сразу.</p>
 
     <div v-if="theme.theme === 'classic'" class="swatches" role="radiogroup" aria-label="Цвет акцента">
@@ -80,7 +80,7 @@
         </button>
       </div>
     </div>
-    <ThemeConfirmation v-if="pendingTheme" :name="pendingTheme.name" :desktop="!!desktopApi" :busy="applying" :error="transitionError" @cancel="cancelTheme" @confirm="confirmTheme" />
+    <ThemeConfirmation v-if="pendingTheme" :theme-id="pendingTheme.id" :name="pendingTheme.name" :desktop="!!desktopApi" :busy="applying" :error="transitionError" @cancel="cancelTheme" @confirm="confirmTheme" />
   </section>
 </template>
 
@@ -116,15 +116,18 @@ const confirmTheme = async () => {
 </script>
 
 <style scoped>
-.theme-heading { margin: 20px 0 10px; font-size: 13px; color: var(--text-secondary); }
-.theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.theme-option { position: relative; padding: 8px; min-width: 0; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-card); color: var(--text-color); text-align: left; cursor: pointer; transition: border-color 180ms, background-color 180ms; }
+.theme-heading { margin: 20px 0 8px; font-size: 13px; color: var(--text-secondary); }
+.theme-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.theme-option { display: flex; flex-direction: column; position: relative; padding: 8px; min-width: 0; border: 1px solid var(--border-color); border-radius: 16px; background: var(--bg-card); color: var(--text-color); text-align: left; cursor: pointer; transition: border-color 180ms, background-color 180ms; }
 .theme-option:hover { border-color: var(--border-hover); }
 .theme-option.active { border-color: var(--accent-color); background: rgba(var(--accent-rgb), .06); }
 .theme-option:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 3px; }
-.theme-preview { position: relative; display: flex; align-items: end; height: 100px; padding: 12px 14px 18px; border-radius: 7px; background: radial-gradient(ellipse at top, #281538, #080d19); }
+.theme-preview { position: relative; display: flex; align-self: stretch; align-items: end; box-sizing: border-box; height: 128px; padding: 12px 12px 16px; border-radius: 8px; background: radial-gradient(ellipse at top, #281538, #080d19); }
 .theme-option--halloween .theme-preview { background: linear-gradient(#140c1466, #140c1466), url('@/assets/halloween-night.webp') center / cover; }
-.theme-preview-cards { display: flex; gap: 10px; }
+.theme-option--winter .theme-preview { background: url('@/assets/winter-night.webp') right center / cover no-repeat #0b1118; }
+.theme-option--winter .theme-preview-card { background: #10191c; border-color: #b7c9d74d; }
+.theme-option--winter .theme-preview-art { background: radial-gradient(circle at 68% 28%, #ecf1f0 0 9%, transparent 10%), linear-gradient(150deg, transparent 48%, #334c55 49% 62%, #23383b 63%), #55736e; }
+.theme-preview-cards { display: flex; gap: 8px; }
 .theme-preview-card { position: relative; display: block; width: 39px; height: 60px; border-radius: 4px; border: 1px solid #ffffff30; background: #131321; }
 .theme-preview-art { display: block; height: 42px; border-radius: 3px 3px 0 0; background: linear-gradient(155deg, transparent 40%, #191b2c 41% 60%, transparent 61%), radial-gradient(circle at 70% 28%, #b9b0c6 0 9%, transparent 10%), linear-gradient(145deg, #5e5874, #28273d); }
 .theme-preview-card:nth-child(2) .theme-preview-art { filter: hue-rotate(30deg); }
@@ -134,24 +137,35 @@ const confirmTheme = async () => {
 .theme-preview-caption i + i { width: 45%; opacity: .5; }
 .theme-option--halloween .theme-preview-card { border-color: #ad73596e; background: #21151e; }
 .theme-option--halloween .theme-preview-art { background: linear-gradient(155deg, transparent 40%, #2c1c2e 41% 60%, transparent 61%), radial-gradient(circle at 70% 28%, #d6ab77 0 9%, transparent 10%), linear-gradient(145deg, #715065, #302437); }
-.theme-copy { display: grid; gap: 5px; padding: 12px 24px 6px 4px; }
+.theme-copy { display: grid; gap: 4px; padding: 12px 24px 4px 4px; }
 .theme-copy strong { font-size: 14px; font-weight: 600; }
 .theme-copy small { color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
-.theme-check { position: absolute; right: 12px; bottom: 33px; color: var(--accent-color); }
+.theme-check { position: absolute; right: 12px; top: 148px; color: var(--accent-color); }
 .theme-hint { margin: 12px 0 20px; color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
-@media (max-width: 400px) { .theme-options { grid-template-columns: 1fr; } }
+@media (max-width: 800px) {
+  .theme-options { grid-template-columns: 1fr; }
+  .theme-option { flex-direction: row; align-items: center; }
+  .theme-preview { width: 40%; height: 80px; padding: 8px; flex-shrink: 0; }
+  .theme-preview-cards { gap: 4px; }
+  .theme-preview-card { width: 24px; height: 40px; }
+  .theme-preview-card:nth-child(3) { display: none; }
+  .theme-preview-art { height: 28px; }
+  .theme-preview-caption { padding: 3px; }
+  .theme-copy { padding: 4px 24px 4px 12px; }
+  .theme-check { top: calc(50% - 9px); }
+}
 .card {
   min-width: 0;
   background: rgba(15, 20, 32, 0.72);
   border: 1px solid rgba(var(--accent-rgb), 0.1);
   border-radius: 14px;
-  padding: 20px 22px;
+  padding: 20px;
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.25);
 }
 .card-head h2 {
   margin: 0;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   color: #fff;
 }
 .card-text {

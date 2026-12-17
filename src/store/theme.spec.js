@@ -23,6 +23,28 @@ describe('темы оформления', () => {
     expect(document.documentElement.dataset.theme).toBe('classic')
     expect(theme.accent).toBe('cyan')
   })
+  it('восстанавливает Новый год, значок и прежние настройки классики', () => {
+    const icon = document.createElement('link')
+    icon.rel = 'icon'
+    icon.href = '/original.ico'
+    document.head.append(icon)
+    try {
+      const theme = setup()
+      theme.setCustomColor('#ff8055')
+      theme.setBackground('plain')
+      theme.setTheme('winter')
+      theme.$persist()
+      const restored = setup()
+      restored.initTheme()
+      expect(document.documentElement.dataset.theme).toBe('winter')
+      expect(restored.palette.value).toBe('#94c6aa')
+      expect(icon.getAttribute('href')).not.toBe('/original.ico')
+      restored.setTheme('classic')
+      expect(icon.getAttribute('href')).toBe('/original.ico')
+      expect(restored.background).toBe('plain')
+      expect(restored.palette.value).toBe('#ff8055')
+    } finally { icon.remove() }
+  })
   it('не сбрасывает цвет и фон при переключении темы', () => {
     const theme = setup()
     theme.setCustomColor('#ff8055')

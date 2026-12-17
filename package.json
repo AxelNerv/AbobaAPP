@@ -1,6 +1,6 @@
 {
   "name": "abobatv",
-  "version": "0.3.19",
+  "version": "0.3.20",
   "private": true,
   "type": "module",
   "scripts": {
@@ -70,6 +70,7 @@
       "!electron/bot.cjs",
       "build/icon.ico",
       "build/icon-halloween.png",
+      "build/icon-winter.png",
       "package.json"
     ],
     "extraResources": [
@@ -95,6 +96,10 @@
       {
         "from": "build/icon-halloween.ico",
         "to": "icons/icon-halloween.ico"
+      },
+      {
+        "from": "build/icon-winter.ico",
+        "to": "icons/icon-winter.ico"
       }
     ],
     "win": {

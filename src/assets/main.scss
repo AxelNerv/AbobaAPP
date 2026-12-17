@@ -1,5 +1,6 @@
 @use './controls.scss';
 @use './halloween.scss';
+@use './winter.scss';
 // FontAwesome больше не подключается: все иконки переведены на Lucide
 // (см. components/icons/AppIcon.vue), поэтому шрифт с ~2000 глифов и его
 // три woff2-файла из сборки убраны.
@@ -114,6 +115,14 @@ html[data-theme='halloween'][data-bg='accent'] body::before {
 html[data-theme='halloween'].is-desktop-app .app-drag-strip { background: var(--bg-side); }
 html.no-scroll, body.no-scroll { overflow: hidden; height: 100%; }
 
+/* Не анимируем декор за открытым окном или при просмотре фильма. */
+body:has(.settings-modal, .player-container, .theme-confirmation[open]) #app {
+  .warm-light, .sidebar-logo, .seasonal-ghost, .settings-btn::after,
+  .card-blood-drop, .card-blood-neck, .winter-air::before, .winter-air::after,
+  .winter-snow::after { animation: none !important; }
+  .winter-air, .winter-snow::after { display: none; }
+}
+
 button, select, input { font-family: 'Inter', system-ui, sans-serif; }
 
 ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -227,6 +236,14 @@ html.is-desktop-app .sidebar {
 }
 
 /* Мобильная шапка тоже прибита к верху */
-html.is-desktop-app .mobile-header {
+html.is-desktop-app .app-header, html.is-desktop-app .mobile-navbar {
   top: 34px;
+}
+
+html.is-desktop-app .settings-modal {
+  top: 34px;
+  box-sizing: border-box;
+}
+html.is-desktop-app .settings-modal__content {
+  max-height: 100%;
 }

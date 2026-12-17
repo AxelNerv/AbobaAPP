@@ -145,6 +145,54 @@ describe('ожидание резервных источников в интер
     expect(getPlayers).toHaveBeenCalledTimes(2)
   })
 
+  it('оставляет Turbo до нажатия play, затем переключается на резерв при неудачном старте', async () => {
+    let paused = true
+    window.electronAPI = { player: {
+      readPlayback: vi.fn(async src => src.includes('api.ortified.ws')
+        ? { time: 4, paused: false, ended: false, readyState: 4, error: 0 }
+        : { time: 0, paused, ended: false, readyState: 0, error: 0 })
+    } }
+    getPlayers.mockResolvedValue({
+      Turbo: { iframe: 'https://x.obrut.show/film', provider: 'Turbo', source: 'fbp' },
+      Collaps: { iframe: 'https://api.ortified.ws/embed/kp/687595', provider: 'Collaps', source: 'fbp' }
+    })
+    wrapper = createPlayer()
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.find('iframe').trigger('load')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(wrapper.find('iframe').attributes('src')).toContain('obrut.show')
+    paused = false
+    await vi.advanceTimersByTimeAsync(10_000)
+    paused = true
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(wrapper.find('iframe').attributes('src')).toContain('obrut.show')
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(wrapper.find('iframe').attributes('src')).toContain('api.ortified.ws')
+    await vi.advanceTimersByTimeAsync(25_000)
+    expect(wrapper.find('iframe').attributes('src')).toContain('api.ortified.ws')
+    expect(wrapper.find('iframe').isVisible()).toBe(true)
+    expect(getPlayers).toHaveBeenCalledTimes(1)
+  })
+
+  it('включает наблюдение при загрузке и замечает срыв запуска между двумя опросами', async () => {
+    const state = { time: 0, paused: true, ended: false, readyState: 0, pendingPlay: false }
+    const readPlayback = vi.fn(async () => ({ ...state }))
+    window.electronAPI = { player: { readPlayback } }
+    getPlayers.mockResolvedValue({
+      Turbo: { iframe: 'https://x.obrut.show/film', provider: 'Turbo', source: 'fbp' },
+      Collaps: { iframe: 'https://api.ortified.ws/embed/kp/687595', provider: 'Collaps', source: 'fbp' }
+    })
+    wrapper = createPlayer()
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.find('iframe').trigger('load')
+    expect(readPlayback).toHaveBeenCalledWith('https://x.obrut.show/film')
+    state.pendingPlay = true
+    await vi.advanceTimersByTimeAsync(39_999)
+    expect(wrapper.find('iframe').attributes('src')).toContain('obrut.show')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(wrapper.find('iframe').attributes('src')).toContain('api.ortified.ws')
+  })
+
   it('закрытие страницы во время чтения состояния не восстанавливает старый iframe', async () => {
     let finish
     window.electronAPI = { player: {
